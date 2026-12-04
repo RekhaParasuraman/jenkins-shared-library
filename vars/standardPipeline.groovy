@@ -37,6 +37,27 @@ def call(Map config = [:]) {
                 }
             }
 
+            stage('SonarQube Analysis') {
+                steps {
+                    withCredentials([
+                        string(
+                            credentialsId: 'sonarqube-cloud-token',
+                            variable: 'SONAR_TOKEN'
+                        )
+                    ]) {
+                        sh '''
+                            mvn -DskipTests install \
+                              org.sonarsource.scanner.maven:sonar-maven-plugin:5.9.0.7382:sonar \
+                              -Dsonar.projectKey=RekhaParasuraman_enterprise-maven-app \
+                              -Dsonar.organization=rekhaparasuraman \
+                              -Dsonar.host.url=https://sonarcloud.io \
+                              -Dsonar.qualitygate.wait=true \
+                              -Dsonar.qualitygate.timeout=300
+                        '''
+                    }
+                }
+            }
+
             stage('Docker Build') {
                 steps {
                     sh "docker build -t ${imageName}:${dockerTag} ."
