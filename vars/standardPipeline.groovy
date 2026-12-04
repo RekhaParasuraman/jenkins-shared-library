@@ -39,12 +39,10 @@ def call(Map config = [:]) {
 
             stage('SonarQube Analysis') {
                 steps {
-                    withCredentials([
-                        string(
-                            credentialsId: 'sonarqube-cloud-token',
-                            variable: 'SONAR_TOKEN'
-                        )
-                    ]) {
+                    withCredentials([string(
+                        credentialsId: 'sonarqube-cloud-token',
+                        variable: 'SONAR_TOKEN'
+                    )]) {
                         sh '''
                             mvn -DskipTests install \
                               org.sonarsource.scanner.maven:sonar-maven-plugin:5.9.0.7382:sonar \
@@ -73,7 +71,39 @@ def call(Map config = [:]) {
                 archiveArtifacts artifacts: '**/target/*.jar',
                                  allowEmptyArchive: true
 
-                echo "Pipeline completed for ${serviceName}"
+                script {
+                    def result = currentBuild.currentResult
+                    echo "Pipeline completed for ${serviceName}: ${result}"
+
+                    if (result == 'SUCCESS' || result == 'FAILURE') {
+                        try {
+                            withCredentials([string(
+                                credentialsId: 'slack-webhook-url',
+                                variable: 'SLACK_WEBHOOK_URL'
+                            )]) {
+                                def message = "${result}: ${serviceName} pipeline. Build #${env.BUILD_NUMBER}"
+
+                                writeFile(
+                                    file: 'slack-payload.json',
+                                    text: groovy.json.JsonOutput.toJson([text: message])
+                                )
+
+                                sh '''
+                                    set +x
+                                    trap 'rm -f slack-payload.json' EXIT
+                                    curl --fail --silent --show-error --max-time 15 \
+                                      -X POST \
+                                      -H 'Content-type: application/json' \
+                                      --data-binary @slack-payload.json \
+                                      "$SLACK_WEBHOOK_URL" \
+                                      || echo "WARNING: Slack notification failed"
+                                '''
+                            }
+                        } catch (err) {
+                            echo "WARNING: Slack notification failed: ${err.getMessage()}"
+                        }
+                    }
+                }
             }
 
             success {
