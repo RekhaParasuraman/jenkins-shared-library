@@ -19,13 +19,6 @@ def call(Map config = [:]) {
                 }
             }
 
-            // TEMPORARY: Test Slack failure notification
-            stage('Failure Notification Test') {
-                steps {
-                    sh 'echo "Testing Slack failure notification"; exit 1'
-                }
-            }
-
             stage('Compile') {
                 steps {
                     sh 'mvn clean compile'
